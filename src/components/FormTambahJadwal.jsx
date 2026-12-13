@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import API_BASE_URL, { AI_APP_TOKEN } from '../config/api';
 
 /**
  * Komponen FormTambahJadwal
@@ -16,6 +17,58 @@ function FormTambahJadwal({ onTambahJadwal }) {
   const [porsi, setPorsi] = useState('');
   const [status, setStatus] = useState('Belum Diberi Makan');
   const [errorMsg, setErrorMsg] = useState('');
+
+  // State untuk asisten AI (draf sementara / human-in-the-loop)
+  const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiNotice, setAiNotice] = useState('');
+
+  // Handle generate draf jadwal dari teks bebas via backend AI
+  const handleGenerateDraftAI = async () => {
+    if (!aiInput.trim() || aiInput.trim().length < 3) {
+      setErrorMsg('Masukkan minimal 3 karakter teks untuk dibuatkan draf oleh AI.');
+      setAiNotice('');
+      return;
+    }
+
+    setAiLoading(true);
+    setErrorMsg('');
+    setAiNotice('');
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/ai/parse-jadwal`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-app-token': AI_APP_TOKEN,
+        },
+        body: JSON.stringify({ teks: aiInput }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.message || 'Gagal memproses draf AI.');
+      }
+
+      // Hanya isi form sebagai draf (tidak langsung simpan ke database)
+      setNamaHewan(data.namaHewan || '');
+      setJenisHewan(data.jenisHewan || 'Lainnya');
+      setWaktuMakan(data.waktuMakan || '08:00');
+      setJenisMakanan(data.jenisMakanan || '');
+      setPorsi(data.porsi || '');
+      setStatus(data.status || 'Belum Diberi Makan');
+
+      setAiNotice(
+        data.fallback
+          ? 'Output AI tidak sesuai format, draf diisi dengan nilai default aman. Silakan periksa sebelum menyimpan.'
+          : 'Draf AI berhasil diisi ke form. Periksa kembali lalu klik "Simpan Jadwal Makan".',
+      );
+    } catch (err) {
+      setErrorMsg(err.message || 'Terjadi kesalahan saat menghubungi layanan AI.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   // Handle pengiriman form
   const handleSubmit = (e) => {
@@ -48,6 +101,8 @@ function FormTambahJadwal({ onTambahJadwal }) {
     setPorsi('');
     setStatus('Belum Diberi Makan');
     setErrorMsg('');
+    setAiNotice('');
+    setAiInput('');
   };
 
   return (
@@ -59,6 +114,37 @@ function FormTambahJadwal({ onTambahJadwal }) {
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
           Isi formulir di bawah untuk menambahkan pengingat makan baru.
         </p>
+      </div>
+
+      {/* Asisten AI: Buat draf dari teks bebas (Human-in-the-loop) */}
+      <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-3.5 mb-5">
+        <label htmlFor="aiInput" className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wide">
+          Buat Draf Otomatis (AI)
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="aiInput"
+            type="text"
+            className="w-full px-3 py-2 text-xs sm:text-sm text-slate-800 bg-white border border-slate-200 rounded-xl outline-none focus:border-teal-600 focus:ring-3 focus:ring-teal-500/15 transition-all duration-150 placeholder:text-slate-400"
+            placeholder="Contoh: Mimi kucing makan Whiskas 1 sachet jam 07:00"
+            value={aiInput}
+            onChange={(e) => setAiInput(e.target.value)}
+            disabled={aiLoading}
+          />
+          <button
+            type="button"
+            onClick={handleGenerateDraftAI}
+            disabled={aiLoading}
+            className="shrink-0 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition-all duration-150 cursor-pointer"
+          >
+            {aiLoading ? 'Memproses...' : 'Buat Draf'}
+          </button>
+        </div>
+        {aiNotice && (
+          <p className="text-xs text-teal-700 font-medium mt-2" role="status">
+            {aiNotice}
+          </p>
+        )}
       </div>
 
       {/* Pesan Kesalahan / Validasi jika ada field kosong */}
