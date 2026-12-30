@@ -3,24 +3,31 @@ import { AppModule } from './app.module';
 
 // Muat variabel dari .env (Node built-in, tanpa library tambahan)
 try {
-  process.loadEnvFile();
+  process.loadEnvFile?.();
 } catch {
-  // Abaikan jika file .env tidak ada (misal pakai env system)
+  // Abaikan jika file .env tidak ada (misal pakai env system di production)
 }
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Enable CORS untuk frontend React (localhost:5173 Vite default)
+  // Daftar origin CORS dari environment variable (dipisahkan koma), fallback ke localhost saat dev
+  const allowedOrigins = (
+    process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:4173'
+  )
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
   app.enableCors({
-    origin: ['http://localhost:5173', 'http://localhost:4173'],
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'x-app-token'],
   });
 
-  const port = process.env.PORT ?? 3001;
-  await app.listen(port);
-  console.log(`🐾 Backend JadwalMakanHewan berjalan di: http://localhost:${port}`);
+  const port = Number(process.env.PORT) || 3001;
+  await app.listen(port, '0.0.0.0');
+  console.log(`Backend JadwalMakanHewan berjalan di port ${port}`);
 }
 bootstrap();
 
