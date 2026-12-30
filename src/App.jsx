@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Header from './components/Header';
 import StatSummary from './components/StatSummary';
 import FormTambahJadwal from './components/FormTambahJadwal';
 import DaftarJadwal from './components/DaftarJadwal';
 import FaktaKucing from './components/FaktaKucing';
 import API_BASE_URL from './config/api';
+import { hitungStatistikJadwal } from './utils/jadwalUtils';
 import './App.css';
 
 function App() {
@@ -28,7 +29,7 @@ function App() {
   }, [fetchJadwal]);
 
   // Handler: Menambahkan data baru ke backend lalu refresh
-  const handleTambahJadwal = async (dataBaru) => {
+  const handleTambahJadwal = useCallback(async (dataBaru) => {
     try {
       const res = await fetch(`${API_BASE_URL}/jadwal`, {
         method: 'POST',
@@ -40,10 +41,10 @@ function App() {
     } catch (err) {
       console.error('handleTambahJadwal error:', err);
     }
-  };
+  }, [fetchJadwal]);
 
   // Handler: Toggle status antara 'Sudah Diberi Makan' dan 'Belum Diberi Makan'
-  const handleToggleStatus = async (id) => {
+  const handleToggleStatus = useCallback(async (id) => {
     const item = jadwalList.find((j) => j.id === id);
     if (!item) return;
     const statusBaru =
@@ -61,10 +62,10 @@ function App() {
     } catch (err) {
       console.error('handleToggleStatus error:', err);
     }
-  };
+  }, [jadwalList, fetchJadwal]);
 
   // Handler: Menghapus data jadwal dari backend
-  const handleHapusJadwal = async (id) => {
+  const handleHapusJadwal = useCallback(async (id) => {
     try {
       const res = await fetch(`${API_BASE_URL}/jadwal/${id}`, {
         method: 'DELETE',
@@ -74,12 +75,13 @@ function App() {
     } catch (err) {
       console.error('handleHapusJadwal error:', err);
     }
-  };
+  }, [fetchJadwal]);
 
-  // Hitung data ringkasan untuk StatSummary
-  const total = jadwalList.length;
-  const sudah = jadwalList.filter((item) => item.status === 'Sudah Diberi Makan').length;
-  const belum = jadwalList.filter((item) => item.status === 'Belum Diberi Makan').length;
+  // Memoize perhitungan ringkasan statistik agar tidak dihitung ulang saat jadwalList tetap
+  const { total, sudah, belum, persentaseSudah } = useMemo(
+    () => hitungStatistikJadwal(jadwalList),
+    [jadwalList],
+  );
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -87,7 +89,12 @@ function App() {
       <Header />
 
       {/* 2. Ringkasan Statistik */}
-      <StatSummary total={total} sudah={sudah} belum={belum} />
+      <StatSummary
+        total={total}
+        sudah={sudah}
+        belum={belum}
+        persentaseSudah={persentaseSudah}
+      />
 
       {/* 3. Fitur: Fakta Menarik Seputar Kucing (AJAX / API Eksternal) */}
       <FaktaKucing />

@@ -82,12 +82,12 @@ function FaktaKucing() {
   }, []);
 
   return (
-    <section className="mb-8" aria-label="Fakta Menarik Seputar Kucing">
+    <section className="mb-8 min-h-[260px]" aria-label="Fakta Menarik Seputar Kucing">
       {/* ========================================================
           KONDISI A: LOADING STATE
           ======================================================== */}
       {loading && (
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-8 shadow-sm text-center">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-8 shadow-sm text-center min-h-[260px] flex items-center justify-center">
           <div className="flex flex-col items-center justify-center space-y-3">
             {/* Spinner Animasi */}
             <div
@@ -184,7 +184,7 @@ function FaktaKucing() {
                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-700 bg-teal-50 border border-teal-200/70 px-2 py-0.5 rounded-md">
                       Fakta #{index + 1}
                     </span>
-                    <span className="text-[11px] font-medium text-slate-400">
+                    <span className="text-[11px] font-medium text-slate-600">
                       {item.length} karakter
                     </span>
                   </div>

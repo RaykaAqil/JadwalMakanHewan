@@ -1,5 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import KartuJadwal from './KartuJadwal';
+import { filterJadwal } from '../utils/jadwalUtils';
+
+const PAGE_SIZE = 6;
+const DEBOUNCE_MS = 300;
 
 /**
  * Komponen DaftarJadwal
@@ -14,13 +18,38 @@ import KartuJadwal from './KartuJadwal';
 function DaftarJadwal({ jadwalList, onToggleStatus, onHapus }) {
   // State untuk filter tampilan (Semua, Belum Makan, Sudah Makan)
   const [filter, setFilter] = useState('Semua');
+  // State pencarian dengan debounce 300ms agar tidak memfilter di setiap ketikan
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  // State pagination "Muat Lebih Banyak"
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  // Filter list sesuai opsi yang dipilih
-  const filteredList = jadwalList.filter((item) => {
-    if (filter === 'Belum Makan') return item.status === 'Belum Diberi Makan';
-    if (filter === 'Sudah Makan') return item.status === 'Sudah Diberi Makan';
-    return true; // 'Semua'
-  });
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setVisibleCount(PAGE_SIZE);
+    }, DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Memoize hasil filter & pencarian
+  const filteredList = useMemo(
+    () => filterJadwal(jadwalList, filter, debouncedSearch),
+    [jadwalList, filter, debouncedSearch],
+  );
+
+  // Potong daftar sesuai pagination saat ini
+  const visibleList = useMemo(
+    () => filteredList.slice(0, visibleCount),
+    [filteredList, visibleCount],
+  );
+
+  const hasMore = visibleCount < filteredList.length;
+
+  const handleFilterChange = (nextFilter) => {
+    setFilter(nextFilter);
+    setVisibleCount(PAGE_SIZE);
+  };
 
   return (
     <section className="space-y-4">
@@ -35,40 +64,67 @@ function DaftarJadwal({ jadwalList, onToggleStatus, onHapus }) {
 
         {/* Filter Tab Kategori */}
         {jadwalList.length > 0 && (
-          <div className="inline-flex self-start sm:self-auto bg-white p-1 rounded-full border border-slate-200/90 shadow-2xs" role="tablist">
+          <div
+            className="inline-flex self-start sm:self-auto bg-white p-1 rounded-full border border-slate-200/90 shadow-2xs"
+            role="tablist"
+            aria-label="Filter status jadwal makan"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={filter === 'Semua'}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${filter === 'Semua'
-                ? 'bg-teal-600 text-white shadow-xs'
+                ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
-              onClick={() => setFilter('Semua')}
+              onClick={() => handleFilterChange('Semua')}
             >
               Semua ({jadwalList.length})
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={filter === 'Belum Makan'}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${filter === 'Belum Makan'
-                ? 'bg-teal-600 text-white shadow-xs'
+                ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
-              onClick={() => setFilter('Belum Makan')}
+              onClick={() => handleFilterChange('Belum Makan')}
             >
               Belum Makan
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={filter === 'Sudah Makan'}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${filter === 'Sudah Makan'
-                ? 'bg-teal-600 text-white shadow-xs'
+                ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
-              onClick={() => setFilter('Sudah Makan')}
+              onClick={() => handleFilterChange('Sudah Makan')}
             >
               Sudah Makan
             </button>
           </div>
         )}
       </div>
+
+      {/* Input Pencarian dengan Debounce 300ms */}
+      {jadwalList.length > 0 && (
+        <div>
+          <label htmlFor="cari-jadwal" className="sr-only">
+            Cari jadwal makan hewan
+          </label>
+          <input
+            id="cari-jadwal"
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Cari nama hewan, jenis hewan, atau makanan..."
+            className="w-full px-4 py-2.5 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl outline-none focus:border-teal-700 focus:ring-3 focus:ring-teal-500/15 transition-all placeholder:text-slate-500"
+          />
+        </div>
+      )}
 
       {/* CONDITIONAL RENDERING: 
           1. Jika array utama jadwalList kosong, tampilkan teks wajib sesuai tugas:
@@ -99,16 +155,30 @@ function DaftarJadwal({ jadwalList, onToggleStatus, onHapus }) {
           </p>
         </div>
       ) : (
-        /* 2. Jika ada data, lakukan render list dengan .map() dan unique key */
-        <div className="grid grid-cols-1 gap-4">
-          {filteredList.map((item) => (
-            <KartuJadwal
-              key={item.id}
-              jadwal={item}
-              onToggleStatus={onToggleStatus}
-              onHapus={onHapus}
-            />
-          ))}
+        /* 2. Jika ada data, lakukan render list dengan .map() dan unique key + Load More */
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4">
+            {visibleList.map((item) => (
+              <KartuJadwal
+                key={item.id}
+                jadwal={item}
+                onToggleStatus={onToggleStatus}
+                onHapus={onHapus}
+              />
+            ))}
+          </div>
+
+          {hasMore && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                className="bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl border border-slate-200 shadow-xs transition-colors cursor-pointer"
+              >
+                Muat Lebih Banyak ({filteredList.length - visibleCount} tersisa)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import API_BASE_URL, { AI_APP_TOKEN } from '../config/api';
+import { validasiFormJadwal } from '../utils/jadwalUtils';
 
 /**
  * Komponen FormTambahJadwal
@@ -74,24 +75,22 @@ function FormTambahJadwal({ onTambahJadwal }) {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    // Validasi input sederhana
-    if (!namaHewan.trim() || !waktuMakan.trim() || !jenisMakanan.trim()) {
-      setErrorMsg('Mohon lengkapi Nama Hewan, Waktu Makan, dan Jenis Makanan!');
+    const hasilValidasi = validasiFormJadwal({
+      namaHewan,
+      jenisHewan,
+      waktuMakan,
+      jenisMakanan,
+      porsi,
+      status,
+    });
+
+    if (!hasilValidasi.valid) {
+      setErrorMsg(hasilValidasi.error);
       return;
     }
 
-    // Buat objek data jadwal makan baru
-    const dataBaru = {
-      namaHewan: namaHewan.trim(),
-      jenisHewan,
-      waktuMakan,
-      jenisMakanan: jenisMakanan.trim(),
-      porsi: porsi.trim() ? porsi.trim() : '1 Porsi Standar',
-      status,
-    };
-
     // Kirim data ke komponen induk (App.jsx)
-    onTambahJadwal(dataBaru);
+    onTambahJadwal(hasilValidasi.data);
 
     // Reset input form ke nilai awal
     setNamaHewan('');
@@ -135,7 +134,7 @@ function FormTambahJadwal({ onTambahJadwal }) {
             type="button"
             onClick={handleGenerateDraftAI}
             disabled={aiLoading}
-            className="shrink-0 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition-all duration-150 cursor-pointer"
+            className="shrink-0 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition-all duration-150 cursor-pointer"
           >
             {aiLoading ? 'Memproses...' : 'Buat Draf'}
           </button>
@@ -257,7 +256,7 @@ function FormTambahJadwal({ onTambahJadwal }) {
         <button
           type="submit"
           id="btn-tambah-jadwal"
-          className="w-full bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold py-3 px-4 rounded-xl text-sm transition-all duration-150 shadow-sm shadow-teal-700/20 flex items-center justify-center gap-2 cursor-pointer mt-2"
+          className="w-full bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-bold py-3 px-4 rounded-xl text-sm transition-all duration-150 shadow-sm shadow-teal-700/20 flex items-center justify-center gap-2 cursor-pointer mt-2"
         >
           <span>+</span> Simpan Jadwal Makan
         </button>

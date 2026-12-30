@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 /**
  * Komponen KartuJadwal
  * Menampilkan detail satu jadwal makan hewan berdasarkan data yang diterima via props.
@@ -50,7 +52,7 @@ function KartuJadwal({ jadwal, onToggleStatus, onHapus }) {
             <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
               {namaHewan}
             </h3>
-            <span className="inline-block text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full mt-1">
+            <span className="inline-block text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full mt-1">
               {jenisHewan}
             </span>
           </div>
@@ -125,4 +127,4 @@ function KartuJadwal({ jadwal, onToggleStatus, onHapus }) {
   );
 }
 
-export default KartuJadwal;
+export default memo(KartuJadwal);
